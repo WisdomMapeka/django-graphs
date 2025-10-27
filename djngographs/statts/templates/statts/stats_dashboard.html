@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ZABMA Statistics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 40px;
+            background-color: #f8f9fa;
+        }
+        canvas {
+            margin: 30px auto;
+        }
+        .chart-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            width: 80%;
+            margin: 40px auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .chart-wrapper {
+            width: 400px;
+        }
+        .legend-box {
+            text-align: left;
+            margin-left: 20px;
+            max-width: 280px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+        .legend-color {
+            width: 18px;
+            height: 18px;
+            border-radius: 3px;
+            margin-right: 10px;
+        }
+        select, button, a {
+            background-color: #0059b3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px;
+            border-radius: 5px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        select {
+            background-color: #e9ecef;
+            color: #000;
+            border: 1px solid #ccc;
+        }
+        button:hover, a:hover {
+            background-color: #003d80;
+        }
+        h1, h3 {
+            color: #003366;
+        }
+    </style>
+</head>
+<body>
+    <h1>ZABMA {{ selected_month }} 2025 Statistics Dashboard</h1>
+
+    <form method="get">
+        <label for="month"><strong>Select Month:</strong></label>
+        <select name="month" id="month" onchange="this.form.submit()">
+            {% for month in available_months %}
+                <option value="{{ month }}" {% if month == selected_month %}selected{% endif %}>{{ month }}</option>
+            {% endfor %}
+        </select>
+    </form>
+
+    <!-- MNO STATISTICS -->
+    <div class="chart-container">
+        <div class="chart-wrapper">
+            <h3>ZABMA {{ selected_month }} MNO STATISTICS</h3>
+            <canvas id="mnoChart"></canvas>
+            <button onclick="downloadChart('mnoChart', 'ZABMA_MNO_{{ selected_month }}.png')">Download PNG</button>
+        </div>
+        <div class="legend-box" id="mnoLegend"></div>
+    </div>
+
+    <!-- DELIVERY STATUS -->
+    <div class="chart-container">
+        <div class="chart-wrapper">
+            <h3>ZABMA {{ selected_month }} DELIVERY STATUS</h3>
+            <canvas id="deliveryChart"></canvas>
+            <button onclick="downloadChart('deliveryChart', 'ZABMA_Delivery_{{ selected_month }}.png')">Download PNG</button>
+        </div>
+        <div class="legend-box" id="deliveryLegend"></div>
+    </div>
+
+    <a href="{% url 'export_excel' %}?month={{ selected_month }}">Download Excel Report</a>
+
+    <script>
+        Chart.register(ChartDataLabels);
+
+        const mnoData = {
+            labels: {{ mno_labels|safe }},
+            datasets: [{
+                data: {{ mno_counts|safe }},
+                backgroundColor: ['#1E90FF', '#FF6B6B', '#FFD700'],
+                borderColor: '#fff',
+                borderWidth: 2
+            }]
+        };
+
+        const deliveryData = {
+            labels: {{ delivery_labels|safe }},
+            datasets: [{
+                data: {{ delivery_counts|safe }},
+                backgroundColor: ['#28a745', '#6c63ff', '#f4a261'],
+                borderColor: '#fff',
+                borderWidth: 2
+            }]
+        };
+
+        const baseOptions = {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                datalabels: { display: false }
+            },
+            cutout: '65%',
+        };
+
+        const mnoChart = new Chart(document.getElementById('mnoChart'), {
+            type: 'doughnut',
+            data: mnoData,
+            options: baseOptions,
+            plugins: [ChartDataLabels]
+        });
+
+        const deliveryChart = new Chart(document.getElementById('deliveryChart'), {
+            type: 'doughnut',
+            data: deliveryData,
+            options: baseOptions,
+            plugins: [ChartDataLabels]
+        });
+
+        // --- Build custom legends on the side ---
+        function buildLegend(chart, legendId) {
+            const total = chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+            const legendBox = document.getElementById(legendId);
+            legendBox.innerHTML = '';
+
+            chart.data.labels.forEach((label, i) => {
+                const value = chart.data.datasets[0].data[i];
+                const percent = ((value / total) * 100).toFixed(1);
+
+                const div = document.createElement('div');
+                div.classList.add('legend-item');
+                div.innerHTML = `
+                    <div class="legend-color" style="background-color:${chart.data.datasets[0].backgroundColor[i]}"></div>
+                    <span><strong>${label}</strong>: ${value.toLocaleString()} (${percent}%)</span>
+                `;
+                legendBox.appendChild(div);
+            });
+        }
+
+        buildLegend(mnoChart, 'mnoLegend');
+        buildLegend(deliveryChart, 'deliveryLegend');
+
+        // --- PNG Download Function ---
+        function downloadChart(chartId, filename) {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = document.getElementById(chartId).toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
